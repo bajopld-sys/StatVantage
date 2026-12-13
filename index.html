@@ -9466,6 +9466,8 @@ tr:hover { background:rgba(45,212,167,0.07) !important; }
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
     color-scheme: dark; font-variant-numeric: tabular-nums; }
   #arbSection input:focus, #arbSection select:focus { outline: 2px solid var(--cat-blue); outline-offset: 1px; }
+  #arbSection .arb-mode { max-width: 360px; margin-bottom: 14px; }
+  #arbSection .arb-grid [hidden] { display: none; }
   #arbSection .arb-bet { font-weight: 700; border-color: rgba(255,200,60,.45); }
   #arbSection .arb-res { text-align: center; font-weight: 700; border: none; color: #fff; }
   #arbSection .arb-res.pos { background: #1f8f4d; }
@@ -9504,6 +9506,13 @@ tr:hover { background:rgba(45,212,167,0.07) !important; }
 
 <section class="card" id="arbSection">
   <h2>🧮 Арбитраж — калкулатор (Surebet, €)</h2>
+  <div class="arb-field arb-mode">
+    <label for="arb_mode">Вид арбитраж</label>
+    <select id="arb_mode">
+      <option value="3">Три коефициента (1 / X / 2)</option>
+      <option value="2">Два коефициента (Г/Г, Над/Под 2.5)</option>
+    </select>
+  </div>
   <div class="arb-top">
     <div class="arb-field"><label for="arb_dt">Дата и час на мача</label><input type="datetime-local" id="arb_dt"></div>
     <div class="arb-field"><label for="arb_total">Обща сума (€)</label><input type="number" id="arb_total" value="200"></div>
@@ -9555,9 +9564,20 @@ tr:hover { background:rgba(45,212,167,0.07) !important; }
 (function () {
   const $ = id => document.getElementById(id);
 
+  const twoWay = () => $('arb_mode').value === '2';
+
   // Изходите със зададен коефициент (>0): 2 за пазар с два изхода (над/под, DNB), 3 за 1X2.
+  // В режим „два коефициента“ третият ред не участва.
   function activeSlots() {
-    return [1, 2, 3].filter(i => (parseFloat($('arb_k' + i).value) || 0) > 0);
+    return (twoWay() ? [1, 2] : [1, 2, 3]).filter(i => (parseFloat($('arb_k' + i).value) || 0) > 0);
+  }
+
+  // Смяна на вида: в режим с два коефициента третият ред се чисти и скрива.
+  function applyMode() {
+    const two = twoWay();
+    ['arb_s3', 'arb_k3', 'arb_b3', 'arb_r3'].forEach(id => { $(id).hidden = two; });
+    if (two) { $('arb_k3').value = ''; $('arb_b3').value = ''; $('arb_r3').value = ''; $('arb_r3').className = 'arb-res'; }
+    calculate(true);
   }
 
   function clearResults() {
@@ -9709,7 +9729,7 @@ tr:hover { background:rgba(45,212,167,0.07) !important; }
       totalSum: $('arb_total').value,
       s1: getS('arb_s1'), k1: $('arb_k1').value, b1: $('arb_b1').value,
       s2: getS('arb_s2'), k2: $('arb_k2').value, b2: $('arb_b2').value,
-      s3: getS('arb_s3'), k3: $('arb_k3').value, b3: $('arb_b3').value,
+      s3: twoWay() ? '' : getS('arb_s3'), k3: $('arb_k3').value, b3: $('arb_b3').value,
       score: '',  // колона O — резултатът се вписва ръчно след мача
       profit: netProfit.toFixed(2)
     };
@@ -9733,6 +9753,7 @@ tr:hover { background:rgba(45,212,167,0.07) !important; }
     }
   }
 
+  $('arb_mode').addEventListener('change', applyMode);
   $('arb_total').addEventListener('input', () => calculate(true));
   [1, 2, 3].forEach(i => {
     $('arb_k' + i).addEventListener('input', () => calculate(true));
@@ -9741,6 +9762,8 @@ tr:hover { background:rgba(45,212,167,0.07) !important; }
   $('arb_clear').addEventListener('click', clearFields);
   $('arb_save').addEventListener('click', saveToSheet);
   $('arb_reset_pin').addEventListener('click', resetSheetPin);
+
+  applyMode();   // браузърът може да възстанови избора след презареждане
 
   // бутон в бързата навигация
   const nav = document.getElementById('arbNavBtn');
